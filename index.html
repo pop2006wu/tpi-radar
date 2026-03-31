@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Strategic Productivity Assessment Toolkit Report</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <style>
+    :root { --bg:#f6f8fb; --card:#fff; --text:#1f2937; --muted:#6b7280; --line:#e5e7eb; --accent:#2563eb; --good:#047857; --warn:#b45309; --bad:#b91c1c; }
+    * { box-sizing:border-box; }
+    body { margin:0; font-family:Arial, Helvetica, sans-serif; background:var(--bg); color:var(--text); line-height:1.5; }
+    .wrap { max-width:1100px; margin:0 auto; padding:24px; }
+    .header { margin-bottom:18px; }
+    .title { font-size:28px; font-weight:700; margin:0 0 6px; }
+    .subtitle { color:var(--muted); margin:0; }
+    .grid { display:grid; grid-template-columns:1.15fr 0.85fr; gap:18px; }
+    .card { background:var(--card); border:1px solid var(--line); border-radius:16px; padding:20px; box-shadow:0 4px 14px rgba(0,0,0,0.04); }
+    .section-title { font-size:18px; font-weight:700; margin:0 0 12px; }
+    .chart-box { height:520px; }
+    .score-row { display:grid; grid-template-columns:1fr auto; gap:10px; padding:10px 0; border-bottom:1px dashed var(--line); }
+    .score-row:last-child { border-bottom:none; }
+    .score-name { font-weight:600; }
+    .score-value { font-weight:700; }
+    .pill { display:inline-block; padding:6px 12px; border-radius:999px; font-size:13px; font-weight:700; margin-top:8px; }
+    .pill.level1 { background:rgba(185,28,28,0.12); color:var(--bad); }
+    .pill.level2 { background:rgba(180,83,9,0.12); color:var(--warn); }
+    .pill.level3 { background:rgba(37,99,235,0.12); color:var(--accent); }
+    .pill.level4 { background:rgba(4,120,87,0.12); color:var(--good); }
+    .pill.level5 { background:rgba(16,185,129,0.16); color:var(--good); }
+    .muted { color:var(--muted); }
+    .summary p, .recommendation p { margin:0 0 10px; }
+    .footer { margin-top:16px; font-size:12px; color:var(--muted); }
+    .config { margin-top:18px; font-size:13px; color:var(--muted); background:#f9fafb; border:1px dashed var(--line); border-radius:12px; padding:12px; }
+    @media (max-width:900px) { .grid { grid-template-columns:1fr; } .chart-box { height:420px; } }
+  </style>
+</head>
+<body>
+<div class="wrap">
+  <div class="header">
+    <h1 class="title">Strategic Productivity Assessment Toolkit</h1>
+    <p class="subtitle">Instant radar profile and auto-generated insight summary</p>
+  </div>
+  <div class="grid">
+    <div class="card">
+      <h2 class="section-title">Radar Profile</h2>
+      <div class="chart-box"><canvas id="radarChart"></canvas></div>
+    </div>
+    <div class="card">
+      <h2 class="section-title">Overall Result</h2>
+      <div id="overallScore" class="score-row">
+        <div class="score-name">Overall score</div><div class="score-value" id="overallValue">-</div>
+      </div>
+      <div id="overallLevel"></div>
+      <div class="config" id="companyInfo"></div>
+      <h3 class="section-title" style="margin-top:18px;">Driver Scores</h3>
+      <div id="driverScores"></div>
+    </div>
+  </div>
+  <div class="grid" style="margin-top:18px;">
+    <div class="card summary"><h2 class="section-title">Auto Insight</h2><div id="summaryText"></div></div>
+    <div class="card recommendation"><h2 class="section-title">Priority Recommendations</h2><div id="recommendationText"></div></div>
+  </div>
+  <div class="footer">This page receives five driver scores through URL parameters and instantly generates a radar chart and summary report.</div>
+</div>
+<script>
+function getNum(param, fallback=0){ const v=parseFloat(new URLSearchParams(window.location.search).get(param)); return Number.isFinite(v)?v:fallback; }
+function round2(n){ return Math.round(n*100)/100; }
+function levelInfo(score){
+  if(score<2.0) return {level:"Level 1", cls:"level1", label:"Ad-hoc / Reactive"};
+  if(score<2.75) return {level:"Level 2", cls:"level2", label:"Operational stabilisation"};
+  if(score<3.5) return {level:"Level 3", cls:"level3", label:"Adaptive reconfiguration"};
+  if(score<4.25) return {level:"Level 4", cls:"level4", label:"Transformative capability building"};
+  return {level:"Level 5", cls:"level5", label:"Sustainable productivity"};
+}
+function scoreBand(score){ if(score<2.5) return "low"; if(score<3.5) return "mid"; return "high"; }
+
+const labels = [
+  "Innovation & Digital Adoption",
+  "Worker Skills, Engagement & Well-being",
+  "Management Competencies",
+  "Access to Finance & Cost Control",
+  "Marketing & Communication"
+];
+
+const innovation = getNum("i"), worker = getNum("w"), management = getNum("m"), finance = getNum("f"), marketing = getNum("mk");
+const company = new URLSearchParams(window.location.search).get("company") || "Respondent organisation";
+const respondent = new URLSearchParams(window.location.search).get("resp") || "Survey respondent";
+const date = new URLSearchParams(window.location.search).get("date") || new Date().toISOString().slice(0,10);
+
+const scores = [innovation, worker, management, finance, marketing];
+const overall = round2(scores.reduce((a,b)=>a+b,0)/scores.length);
+const overallInfo = levelInfo(overall);
+
+document.getElementById("overallValue").textContent = overall.toFixed(2) + " / 5.00";
+document.getElementById("overallLevel").innerHTML = '<span class="pill '+overallInfo.cls+'">'+overallInfo.level+': '+overallInfo.label+'</span>';
+document.getElementById("companyInfo").innerHTML = '<strong>Company:</strong> '+company+'<br><strong>Respondent:</strong> '+respondent+'<br><strong>Date:</strong> '+date;
+
+const driverContainer = document.getElementById("driverScores");
+scores.forEach((s, idx) => {
+  const row = document.createElement("div");
+  row.className = "score-row";
+  row.innerHTML = '<div><div class="score-name">'+labels[idx]+'</div></div><div class="score-value">'+round2(s).toFixed(2)+'</div>';
+  driverContainer.appendChild(row);
+});
+
+new Chart(document.getElementById("radarChart"), {
+  type: "radar",
+  data: { labels: labels, datasets: [{ label:"Driver score", data:scores, fill:true, backgroundColor:"rgba(37, 99, 235, 0.18)", borderColor:"rgba(37, 99, 235, 1)", pointBackgroundColor:"rgba(37, 99, 235, 1)", pointBorderColor:"#fff", pointHoverBackgroundColor:"#fff", pointHoverBorderColor:"rgba(37, 99, 235, 1)" }]},
+  options: { maintainAspectRatio:false, plugins:{ legend:{ display:false } }, scales:{ r:{ min:1, max:5, ticks:{ stepSize:1 }, pointLabels:{ font:{ size:13 } } } } }
+});
+
+function pickTopWeak(arr){ return arr.map((v,i)=>({index:i, value:v, label:labels[i]})).sort((a,b)=>a.value-b.value).slice(0,2); }
+function pickTopStrong(arr){ return arr.map((v,i)=>({index:i, value:v, label:labels[i]})).sort((a,b)=>b.value-a.value).slice(0,2); }
+const weak = pickTopWeak(scores), strong = pickTopStrong(scores);
+
+function driverAdvice(key, score){
+  const band = scoreBand(score);
+  const adviceMap = {
+    "Innovation & Digital Adoption": {
+      low: "Prioritise digital infrastructure, visibility, and the embedding of technology into day-to-day operations. Start by fixing where systems are fragmented, data is not visible, or tools are underused.",
+      mid: "Push digital technology from localised use toward cross-functional process redesign, while strengthening innovation absorption and scaling mechanisms.",
+      high: "Continue strengthening data-driven decision-making and technology diffusion so digital capability becomes a sustained competitive advantage."
+    },
+    "Worker Skills, Engagement & Well-being": {
+      low: "Focus first on teamwork, skills development, and work design to reduce efficiency losses caused by unclear roles, uneven workloads, or capability gaps.",
+      mid: "Further strengthen employee empowerment, co-creation, and sustainable work practices so people become a source of innovation rather than only execution.",
+      high: "Sustain high skills, strong engagement, and healthy work conditions, and embed them as a long-term source of organisational resilience."
+    },
+    "Management Competencies": {
+      low: "Prioritise stronger strategic alignment, cross-functional integration, and clearer decision mechanisms to reduce bottlenecks and repeated coordination costs.",
+      mid: "Further strengthen risk governance, accountability, and leadership decision modes to move from coordinated management toward transformative management.",
+      high: "Continue improving data-supported decision-making and cross-functional governance so management capability becomes an organisation-wide integrative advantage."
+    },
+    "Access to Finance & Cost Control": {
+      low: "Prioritise internal capital stability, cost–risk trade-off discipline, and basic investment governance. Avoid focusing only on short-term cost cutting.",
+      mid: "Strengthen funding diversification and digital financial transparency to support longer-term productivity investment.",
+      high: "Continue refining capital allocation so financing, cost control, and capability investment are more tightly connected."
+    },
+    "Marketing & Communication": {
+      low: "Improve internal communication clarity, market sensing, and digital marketing fundamentals to reduce demand mismatch and marketing waste.",
+      mid: "Strengthen value capture, customer relationship management, and digital marketing ROI tracking to improve market responsiveness.",
+      high: "Continue strengthening market insight, customer relationships, and digital marketing coordination so market capability supports stable growth and revenue productivity."
+    }
+  };
+  return adviceMap[key][band];
+}
+
+document.getElementById("summaryText").innerHTML =
+  '<p><strong>Overall assessment:</strong> The organisation currently scores <strong>'+overall.toFixed(2)+'</strong>, which places it at <strong>'+overallInfo.level+'</strong> ('+overallInfo.label+').</p>'+
+  '<p><strong>Relative strengths:</strong> '+strong[0].label+' ('+strong[0].value.toFixed(2)+') and '+strong[1].label+' ('+strong[1].value.toFixed(2)+') are the strongest areas at present.</p>'+
+  '<p><strong>Priority gaps:</strong> '+weak[0].label+' ('+weak[0].value.toFixed(2)+') and '+weak[1].label+' ('+weak[1].value.toFixed(2)+') are the lowest-scoring areas and should be prioritised for improvement.</p>'+
+  '<p><strong>How to read the chart:</strong> A more balanced radar profile suggests stronger alignment across the five productivity drivers. A visibly weaker dimension is likely to be constraining overall productivity improvement.</p>';
+
+document.getElementById("recommendationText").innerHTML =
+  '<p><strong>Priority 1 — '+weak[0].label+'</strong></p>'+
+  '<p>'+driverAdvice(weak[0].label, weak[0].value)+'</p>'+
+  '<p><strong>Priority 2 — '+weak[1].label+'</strong></p>'+
+  '<p>'+driverAdvice(weak[1].label, weak[1].value)+'</p>'+
+  '<p><strong>Suggested next step:</strong> Build a focused 3–6 month improvement plan around the lowest one or two drivers, then repeat the survey to compare progress over time.</p>';
+</script>
+</body>
+</html>
